@@ -2,6 +2,10 @@
 
 #include <cmath>
 
+/**
+ * Direction in the game world. Currently, only four perpendicular directions
+ * are supported.
+ */
 struct Direction {
   char X = -1;
   char Y = 0;
@@ -15,6 +19,9 @@ struct Direction {
   }
 };
 
+/**
+ * A position in the game world.
+ */
 struct Position {
   float X = 0;
   float Y = 0;

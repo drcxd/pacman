@@ -48,6 +48,8 @@ public:
   [[nodiscard]] auto GetObjectConfig(std::string_view name) const
       -> std::optional<ObjectConfig>;
 
+  [[nodiscard]] auto GetMazeConfig() const -> std::optional<MazeConfig>;
+
 private:
   Settings() = default;
 

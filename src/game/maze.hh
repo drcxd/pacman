@@ -1,8 +1,12 @@
 #pragma once
 
+#include "base/configs.hh"
 #include "base/texture.hh"
 #include "base/types.hh"
 
+/**
+ * A tiled maze.
+ */
 class Maze {
 public:
   auto Init() -> bool;
@@ -22,5 +26,28 @@ public:
   void SetToStart(class Object* obj);
 
 private:
-  Texture _sprite_sheet;
+  Texture const* _source = nullptr;
+
+  /**
+   * Width of the maze in pixels.
+   */
+  int _width = 0;
+  /**
+   * Height of the maze in pixels.
+   */
+  int _height = 0;
+
+  MazeConfig _config;
+
+  [[nodiscard]] auto computeTileSrcLocation(int group, int index) const
+      -> std::pair<int, int>;
+
+  [[nodiscard]] auto computeTileDstLocation(int index) const
+      -> std::pair<float, float>;
+
+  void computeNearestTile(Position pos, int* row, int* column) const;
+
+  [[nodiscard]] auto isTileWalkable(int row, int column) const -> bool;
+
+  [[nodiscard]] auto computeTileCenter(int row, int column) const -> Position;
 };

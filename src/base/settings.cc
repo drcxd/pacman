@@ -84,3 +84,17 @@ auto Settings::GetObjectConfig(std::string_view name) const
   }
   return ret;
 }
+
+auto Settings::GetMazeConfig() const -> std::optional<MazeConfig> {
+  std::optional<MazeConfig> ret;
+  if (auto maze_conf = _configs.find("maze"); maze_conf != _configs.end()) {
+    try {
+      auto config = maze_conf->get<MazeConfig>();
+      ret = std::move(config);
+    }
+    catch (std::exception& e) {
+      SDL_Log("Failed to read the maze configuration: %s", e.what());
+    }
+  }
+  return ret;
+}
