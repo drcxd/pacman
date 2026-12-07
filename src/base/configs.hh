@@ -31,8 +31,19 @@ enum class EDir : unsigned char {
 
 struct ObjectConfig {
   std::vector<std::string> SpriteAnimations;
+  /**
+   * The the speed the object moves. Pixel per second.
+   */
   float Speed = 0;
+  /**
+   * The object size in number of pixels.
+   */
   std::pair<int, int> Size;
+  /**
+   * The object position in tiles. For example, (0.5, 0.5) means the object is
+   * at the center of the tile on the first row and first column.
+   */
+  std::pair<float, float> Position;
 };
 
 struct MazeConfig {

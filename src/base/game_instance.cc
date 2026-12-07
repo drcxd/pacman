@@ -30,7 +30,7 @@ auto GameInstance::Init(std::string_view config) -> bool {
             _renderer, _width, _height, SDL_LOGICAL_PRESENTATION_INTEGER_SCALE);
         SDL_SetDefaultTextureScaleMode(_renderer, SDL_SCALEMODE_PIXELART);
         if (TextureManager::Get().Init()) {
-          if (InitPlayer("pacman") && InitMaze()) {
+          if (InitMaze() && InitPlayer("pacman")) {
             _maze->SetToStart(_player);
             return true;
           }
@@ -55,9 +55,9 @@ void GameInstance::GameInstance::Draw(class SDL_Renderer* renderer)  {
 
 auto GameInstance::GetPlayerObject() -> Object* { return _player; }
 
-auto GameInstance::InitPlayer(std::string_view texture_path) -> bool {
+auto GameInstance::InitPlayer(std::string_view config_name) -> bool {
   _player = new Object();
-  return _player->Init(texture_path);
+  return _player->Init(config_name);
 }
 
 auto GameInstance::InitMaze() -> bool {

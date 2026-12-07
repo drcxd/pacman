@@ -1,8 +1,10 @@
 #pragma once
 
 #include "SDL3/SDL_init.h"
+#include <memory>
 #include <string_view>
 #include <string>
+#include <vector>
 
 #include <base/timer.hh>
 
@@ -64,8 +66,8 @@ public:
 
 private:
   GameInstance() = default;
-  auto InitPlayer(std::string_view texture_path) -> bool;
   auto InitMaze() -> bool;
+  auto InitPlayer(std::string_view config_name) -> bool;
 
   std::string _title;
   int _width = 0;
@@ -80,6 +82,7 @@ private:
   Timer _timer;
   long long _frame_number = 0;
 
+  std::vector<std::unique_ptr<Object*>> _objects;
   Object* _player = nullptr;
   Maze* _maze = nullptr;
 };
