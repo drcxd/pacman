@@ -5,6 +5,8 @@
 
 #include "SDL3/SDL_log.h"
 
+#include "game/configs/player_object_config.hh"
+
 using nlohmann::json;
 
 auto Settings::Init(std::string_view file) -> bool {
@@ -95,6 +97,49 @@ auto Settings::GetMazeConfig() const -> std::optional<MazeConfig> {
     catch (std::exception& e) {
       SDL_Log("Failed to read the maze configuration: %s", e.what());
     }
+  }
+  return ret;
+}
+
+auto Settings::GetConfig(std::string_view name) const
+    -> std::unique_ptr<Config> {
+  static std::string const OBJECTS_SECTION = "objects";
+  std::unique_ptr<Config> ret;
+  auto json_pointer =
+      json::json_pointer(std::format("/{}/{}", OBJECTS_SECTION, name));
+  if (_configs.contains(json_pointer)) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
+    auto entry = _configs[json_pointer];
+    try {
+      auto type = entry.at("Type").get<ConfigType>();
+      switch (type) {
+      default:
+      case ConfigType::NONE:
+        SDL_Log("Invalid configuration type: %s!",
+                entry.at("Type").get<std::string>().data());
+        break;
+      case ConfigType::MOVE:
+        ret = std::make_unique<MoveComponentConfig>();
+        *ret = entry.get<MoveComponentConfig>();
+        break;
+      case ConfigType::PLAYER_OBJECT:
+        ret = std::make_unique<PlayerObjectConfig>();
+        *ret = entry.get<PlayerObjectConfig>();
+        break;
+      case ConfigType::SPRITE_ANIM:
+        ret = std::make_unique<SpriteAnimationComponentConfig>();
+        *ret = entry.get<SpriteAnimationComponentConfig>();
+        break;
+      }
+      // ObjectConfig config = entry.get<ObjectConfig>();
+      // ret.emplace(std::move(config));
+    }
+    catch (std::exception& e) {
+      SDL_Log("Failed to read object entry %s: %s", name.data(), e.what());
+    }
+  }
+  else {
+    SDL_Log("Missing object entry: %s", name.data());
   }
   return ret;
 }

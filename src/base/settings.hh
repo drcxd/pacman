@@ -6,6 +6,7 @@
 #include <json.hpp>
 #include "SDL3/SDL_log.h"
 
+#include "game/configs/config.hh"
 #include "configs.hh"
 
 class Settings {
@@ -49,6 +50,12 @@ public:
       -> std::optional<ObjectConfig>;
 
   [[nodiscard]] auto GetMazeConfig() const -> std::optional<MazeConfig>;
+
+  /**
+   * TODO: Actually GetObjectConfig, but before we really implement it, we use
+   * this temporary name.
+   */
+  [[nodiscard]] auto GetConfig(std::string_view name) const -> std::unique_ptr<Config>;
 
 private:
   Settings() = default;

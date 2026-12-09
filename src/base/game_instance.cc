@@ -4,7 +4,7 @@
 #include "SDL3/SDL_render.h"
 #include "SDL3/SDL_video.h"
 
-#include "game/object.hh"
+#include "game/objects/player_object.hh"
 #include "game/maze.hh"
 #include "settings.hh"
 #include "texture_manager.hh"
@@ -31,7 +31,6 @@ auto GameInstance::Init(std::string_view config) -> bool {
         SDL_SetDefaultTextureScaleMode(_renderer, SDL_SCALEMODE_PIXELART);
         if (TextureManager::Get().Init()) {
           if (InitMaze() && InitPlayer("pacman")) {
-            _maze->SetToStart(_player);
             return true;
           }
         }
@@ -53,11 +52,12 @@ void GameInstance::GameInstance::Draw(class SDL_Renderer* renderer)  {
   _player->Draw(renderer);
 }
 
-auto GameInstance::GetPlayerObject() -> Object* { return _player; }
+auto GameInstance::GetPlayerObject() -> PlayerObject* { return _player; }
 
 auto GameInstance::InitPlayer(std::string_view config_name) -> bool {
-  _player = new Object();
-  return _player->Init(config_name);
+  _player = new PlayerObject();
+  auto config = Settings::Get().GetConfig(config_name);
+  return _player->Init(config.get());
 }
 
 auto GameInstance::InitMaze() -> bool {

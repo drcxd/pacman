@@ -8,7 +8,7 @@
 
 #include <base/timer.hh>
 
-class Object;
+class PlayerObject;
 class Maze;
 
 class GameInstance {
@@ -35,7 +35,7 @@ public:
 
   void Draw(class SDL_Renderer* renderer);
 
-  auto GetPlayerObject() -> Object*;
+  auto GetPlayerObject() -> PlayerObject*;
 
   [[nodiscard]] auto GetMaze() const -> Maze const* { return _maze; }
 
@@ -82,7 +82,6 @@ private:
   Timer _timer;
   long long _frame_number = 0;
 
-  std::vector<std::unique_ptr<Object*>> _objects;
-  Object* _player = nullptr;
+  PlayerObject* _player = nullptr;
   Maze* _maze = nullptr;
 };

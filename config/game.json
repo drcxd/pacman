@@ -47,19 +47,23 @@
     },
     "objects": {
         "pacman": {
-            "SpriteAnimations": [
-                "pacman-left",
-                "pacman-right",
-                "pacman-up",
-                "pacman-down"
-            ],
-            "Speed": 32,
-            "Size": [15, 15],
-            "Position": [14, 23.5]
-        },
-        "dots": [
-            [[1, 1], [1, 13]], [[1, 15], [1, 27]]
-        ]
+            "Type": "PLAYER_OBJECT",
+            "SpriteAnimation": {
+                "Type": "SPRITE_ANIM",
+                "Animations" : [
+                    "pacman-left",
+                    "pacman-right",
+                    "pacman-up",
+                    "pacman-down"
+                ],
+                "Size": [15, 15]
+            },
+            "Movement": {
+                "Type": "MOVE",
+                "Speed": 32,
+                "Position": [14, 23.5]
+            }
+        }
     },
     "maze": {
         "Column": 28,
