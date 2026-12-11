@@ -8,6 +8,10 @@ struct PlayerObjectConfig : public Config {
 public:
   inline static ConfigType StaticType = ConfigType::PLAYER_OBJECT;
   PlayerObjectConfig() : Config(ConfigType::PLAYER_OBJECT) {}
-  SpriteAnimationComponentConfig SpriteAnimationComponent;
-  MoveComponentConfig MoveComponent;
+  SpriteAnimationComponentConfig SpriteAnimation;
+  MoveComponentConfig Move;
 };
+
+// NOLINTNEXTLINE(modernize-use-constraints)
+NLOHMANN_DEFINE_DERIVED_TYPE_NON_INTRUSIVE(PlayerObjectConfig, Config,
+                                           SpriteAnimation, Move);

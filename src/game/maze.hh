@@ -25,6 +25,9 @@ public:
    */
   void SetToStart(class Object* obj);
 
+  [[nodiscard]] auto TilePosToWorldPos(std::pair<float, float> tile_pos) const
+      -> Position;
+
 private:
   Texture const* _source = nullptr;
 

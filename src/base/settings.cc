@@ -119,20 +119,18 @@ auto Settings::GetConfig(std::string_view name) const
                 entry.at("Type").get<std::string>().data());
         break;
       case ConfigType::MOVE:
-        ret = std::make_unique<MoveComponentConfig>();
-        *ret = entry.get<MoveComponentConfig>();
+        ret = std::make_unique<MoveComponentConfig>(
+            entry.get<MoveComponentConfig>());
         break;
       case ConfigType::PLAYER_OBJECT:
-        ret = std::make_unique<PlayerObjectConfig>();
-        *ret = entry.get<PlayerObjectConfig>();
+        ret = std::make_unique<PlayerObjectConfig>(
+            entry.get<PlayerObjectConfig>());
         break;
       case ConfigType::SPRITE_ANIM:
-        ret = std::make_unique<SpriteAnimationComponentConfig>();
-        *ret = entry.get<SpriteAnimationComponentConfig>();
+        ret = std::make_unique<SpriteAnimationComponentConfig>(
+            entry.get<SpriteAnimationComponentConfig>());
         break;
       }
-      // ObjectConfig config = entry.get<ObjectConfig>();
-      // ret.emplace(std::move(config));
     }
     catch (std::exception& e) {
       SDL_Log("Failed to read object entry %s: %s", name.data(), e.what());

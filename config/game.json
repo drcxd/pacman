@@ -58,7 +58,7 @@
                 ],
                 "Size": [15, 15]
             },
-            "Movement": {
+            "Move": {
                 "Type": "MOVE",
                 "Speed": 32,
                 "Position": [14, 23.5]

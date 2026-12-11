@@ -13,6 +13,7 @@ public:
   void Draw(class SDL_Renderer* renderer) override;
 
 private:
+  void update_intended_direction();
   std::unique_ptr<class MoveComponent> _move;
   std::unique_ptr<class SpriteAnimationComponent> _sprite_anim;
 };

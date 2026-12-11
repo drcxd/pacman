@@ -170,3 +170,11 @@ void Maze::SetToStart(Object* obj) {
       .Y = (_config.TileSizeDst / 2.0F) + (23 * _config.TileSizeDst),
   });
 }
+
+auto Maze::TilePosToWorldPos(std::pair<float, float> tile_pos) const
+    -> Position {
+  Position world_pos;
+  world_pos.X = tile_pos.first * _config.TileSizeDst;
+  world_pos.Y = tile_pos.second * _config.TileSizeDst;
+  return world_pos;
+}
