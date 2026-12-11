@@ -1,0 +1,666 @@
+* [2026-09-20 Sun 09:51]
+
+So I start, again, to develop my own implementation of Pac-Man. I use
+SDL3 as the game's framework.  I have already setup the project, which
+I can build on Windows and Linux with the same build system xmake. I
+have prepared the required assets. Now I can start actually coding the
+game.
+
+First, I want to render our main character, the Pac-Man on the
+screen.
+
+~SDL_Surface~ is the class that encapsulates a =.png= file. In the
+texture example, it is created by calling ~SDL_LoadPNG~. Then, a
+~SDL_Texture~ object is created using
+~SDL_CreateTextureFromSurface~. Note that the surface is no longer
+required after we have constructed the texture, so we should destroy
+it.
+
+To render the texture on the screen, we use ~SDL_RenderTexture~. It
+accepts a ~SDL_FRect~ object which specifies the location where the
+texture is rendered.
+
+* [2026-09-20 Sun 17:18]
+
+Now I have a basic game instance framework and a texture class that
+wraps the details of loading a texture, I can draw something on the
+screen. The next step is to make the thing on the screen controllable
+by keyboard input.
+
+We need to keep the location of the texture and update it according to
+keyboard input.
+
+* [2026-09-22 Tue 07:03]
+
+I was concerning about one issue about input handling: when I was
+holding two keys at the same time, SDL only sends on key down event
+constantly. Why not two events for two keys? It turns out this is more
+complicated because SDL receives events from the OS. The OS sends the
+key down events periodically, but irrelevant to the game frame
+period. (OS has no knowledge of my game!) This way, if I want to know
+if a key is held every frame, I can not rely on keyboard events. I
+need to maintain a keyboard state myself.
+
+# Need to see how Unreal Engine deals with this.
+
+SDL provides a guide on keyboard input handling: [[https://wiki.libsdl.org/SDL3/BestKeyboardPractices][Best keyboard
+practices in SDL3]].
+
+* [2026-09-22 Tue 18:11] Max FPS
+
+Frame time and movement update. Somehow we need to cap the frame per
+second to a reasonable number. I know that /Wolfenstein 2 The New
+Colossus/ has a 1000 maximum FPS. FPS can not go arbitrarily high
+because of the precision of the timer used in the game. If the average
+frame time is so small, some frame will report a zero frame time which
+makes that frame do nothing. (In game time is paused because we have a
+0 delta.)
+
+# TODO: Try increase the precision of the timer. Currently I am using
+# a milliseconds timer. A nanoseconds timer may help.
+
+* [2026-09-22 Tue 19:30] Timer Precision
+
+I encounter another issue related to timer precision. For example, if
+I want my character moves 32 pixels per second on the screen, its
+actual speed is usually less than that.
+
+It seems that my timer implementation is wrong. When the timer reports
+it has elapsed 20 seconds, in the real world, more than 20 seconds has
+elapsed. That's why the speed is lower than expected, because the game
+experience a slower version of time. Why is this happening?
+
+Finally I get it right.
+
+My initial implementation:
+
+#+begin_src C++
+  void iterate() {
+    double delta = timer.get_delta(); // current tick - last tick
+    // update & render
+    timer.update(); // last tick = current tick
+    wait();
+  }
+#+end_src
+
+The correct implementation:
+
+#+begin_src C++
+  void iterate() {
+    double delta = timer.get_delta(); // current tick - last tick
+    timer.update(); // last tick = current tick
+    // update & render
+    wait();
+  }
+#+end_src
+
+We simply changes the place where we update the last tick, how would
+this make a difference? Well, it turns out that ~SDL_GetTicks~, which
+is the function we used to obtain the current tick inside
+~timer.update()~ in the sample code, returns different value when
+called at different places, even inside the same function.
+
+That is, the value returned by it in the first version is sightly larger
+than the value returned by it in the second version. This in turn makes
+the delta computed in the next iteration in the first version a little
+bit smaller than that of the second version.
+
+So, each iteration, we get a delta time a little bit smaller than the
+actually elapsed time. When the game runs longer and longer, such
+smaller offsets accumulate to noticeable differences.
+
+Thus, it is a good idea to make the ~get_delta~ and ~update~
+inseparable, atomic operation.
+
+* [2026-09-23 Wed 15:13] Maze
+
+Now I have the configuration files and systems up, I have to consider
+my next step. We already have the main character. It feels naturally
+to me to create environment around the main character now.
+
+Pac-Man is a game with different levels. The players are always able
+to see the whole level. We simply need a way to define the level.
+
+It turns out each level of the original arcade Pac-Man game uses the
+same map, so we can just hard-code that...
+
+According to [fn:1], and the assets provided by [fn:2], the game map
+has 28 tiles horizontally and 31 tiles vertically. Each tile is 8 * 8 pixels.
+
+I need to figure out how to put up the map with the tiles.
+
+There are three groups of tiles of different color style: red, blue,
+and white. Each group has 16 * 3 = 48 tiles.
+
+The tiles start at (224, 0), and each time has a one-pixel margin on
+its left and bottom. We can use the following function to compute the
+top-left coordinate of a tile:
+
+#+begin_src C++
+  auto GetTilePixel(int group, int index) -> std::pair<int, int> {
+    int row = group * 3 + index / 16;
+    int column = index % 16;
+    // tiles start at (224, 0), each tile is 8 * 8 pixels, but has
+    // one-pixel margin on its left and bottom.
+    int x = 224 + column * 9 + 1;
+    int y = 0 + row * 9;
+    return std::make_pair<x, y>;
+  }
+  // TODO: maybe moving the constants into a configuration file is good,
+  // but it is unlikely we will use the code for different assets.
+#+end_src
+
+Now what is left to do is to figure out the arrangement of the tiles
+for the level.
+
+#+begin_src C++
+  // TODO: fill the rest...
+  std::vector<int> maze_tiles = {
+    1,
+  };
+#+end_src
+
+One thing worth noting, there seems some identical tiles in the tile
+map. For example, tile 10 and tile 11. I can not observe any visual
+difference. Because the left part and the right part of the maze is
+symmetrical, I decide to use the one with a smaller index on the left
+part of the maze and the one with a larger index on the right part of
+the maze.
+
+* [2026-09-24 Thu 14:26] Texture Scaling Issue
+
+I encountered a new problem. I some how managed to render the maze
+tile by tile. However, the tiles looked blurry, and the border of each
+tile also is blended with some white pixels which were not in the
+original assets. The final result was that each tile seemed to be
+surrounded by a white border.
+
+This was really strange to me, and it turned out that this was
+affected by the logical presentation and the texture scaling. My
+initial configuration is:
+
+#+begin_src C++
+  SDL_SetRenderLogicalPresentation(_renderer, _width, _height,
+                                   SDL_LOGICAL_PRESENTATION_LETTERBOX);
+  SDL_SetDefaultTextureScaleMode(_renderer, SDL_SCALEMODE_LINEAR);
+#+end_src
+
+I tried to set the texture scale mode to ~SDL_SCALEMODE_PIXELART~. The
+white border disappeared, but if I maximized the window, there were
+white grid on the maze. Adjusting the window size changed the grid
+layout. I assumed this was also a texture scaling issue in the logical
+presentation, for there was no grid in the original resolution.
+
+I tried ~SDL_SCALEMODE_NEAREST~ later. This time, there was no gird,
+but there were one or more vertical scan lines on the screen on
+various window sizes and ratios.
+
+Set the logical presentation to
+~SDL_LOGICAL_PRESENTATION_INTEGER_SCALE~ fully removes any visual
+defects, but the maze may not fill the whole window. I wonder if this
+is a bug in SDL? Maybe report it later.
+
+* [2026-09-24 Thu 16:53] Character & Maze
+
+Now I have the maze ready, how could I make the character navigate
+inside the maze without moving into the walls?
+
+The character visually takes the space of a tile, but it moves
+continually in the space rather than tile by tile.
+
+By our definition of the maze, we already know the tiles that the
+character can not travel upon. Thus, when the character moves into a
+wall, we can pull it back to its original location, or the location
+that it just touches the wall.
+
+How to represent the location and the size of a character?
+
+When a character moves, we first determine its current tile using its
+location, then along the moving direction, we find the next tile it
+moves toward to. If that tile is walkable, we move the player,
+otherwise, the player stays at its current location.
+
+** Computing Current Tile
+
+This is more complicated than I thought. Given the character location,
+which are two floating point numbers, we have to compute the current
+tile the character resides on.
+
+First, we round those floating point numbers to integers. Then, we
+have to determine the closest tile center to this integer coordinate,
+because our character moves upon tiles, rather than boundary of
+tiles.
+
+However, since we have 8 * 8 tiles, how do we define tile center?
+Assume we use
+
+\[((x + w) / 2, (y + h) / 2)\]
+
+This way, the center of the first tile is (4, 4). Thus, tile centers
+are on coordinates
+
+\[(4 + 8x, 4 + 8y)\]
+
+Our algorithm to determine the nearest center for a given point \((x, y)\)
+is
+
+#+begin_src C++
+  void NearestCenter(int x, int y, int* cx, int* cy) {
+    // (x - 4 + 4) / 8 to compute the tile column number
+    // substitute the result into 4 + 8x to compute the center x.
+    ,*cx = 4 + x / 8 * 8;
+    // same as x
+    ,*cy = 4 + y / 8 * 8;
+  }
+#+end_src
+
+# TODO: Is this correct? Rounding on each dimension is the correct
+# way? Should we compute the four candidate centers and find the
+# closest among them?
+
+Notice that we already have the tile column and row during the process
+we compute the tile center, so we no longer need to compute the center
+coordinate.
+
+** [2026-09-25 Fri 11:55] Sprite Misalignment
+
+Now the character can navigate inside the maze, stop in front of a
+wall. However, the character sprite is misaligned. That is, when it
+stops, there still a large visible space between the character and the
+wall. I want to fix this.
+
+First, I have to figure out why it stops. I feel like if I can
+visually tell the actual location of the player and the boundary of
+each tile, it would be easier to develop some intuition. Let me
+implement this first.
+
+The problem is my current movement algorithm is defective. It
+only allows the character to move upon the boundary of the walkable
+tile next to a non-walkable tile. I should not prevent the movement,
+but revoke the movement if it ends on a non-walkable tile.
+
+Another problem is that the character should only be allowed to move
+on the lines connected by centers of tiles. When the character moves
+away from the track, we have to pull it back.
+
+* [2026-09-26 Sat 11:04] Better Movement
+
+Current I have basic movement implemented, but there are still lots to
+polish.
+
+In the original game, when the character is moving left/right, and it
+can not move up/down, pressing up/down does not change the moving
+direction. I have to implement this behavior.
+
+The character also snaps to the center of tiles when changing
+direction at corners sometimes. It happens because we now pull the
+character to the center tracks of Y axis when the character is moving
+along the X axis. We also compute the character's desired next tile by
+first approximate the character's exact location to its nearest tile,
+then use that tile and the character's desired direction to determine
+if it can move to the next tile and change direction. Assume the
+character is approaching the center of a tile horizontally, then the
+player change its direction to move vertically, and the next tile is
+walkable. The character is considered to move from the current tile to
+the next tile vertically, and it is snapped to the center of the
+current tile, which pushes it horizontally a bit, because we consider
+it is moving vertically now.
+
+To fix this, we should not snap the character when the player press
+the button, instead, we should wait and not changing its direction
+until it moves to the current center, and can change direction
+seamlessly.
+
+It turns out, I only need to interpolate, not snap, to the center
+tracks. This eliminates the sudden change and the character movement
+looks much better now.
+
+Finally, the teleport feature. There are two tunnels on the left and
+right side of the map, when characters moving through them, it will be
+teleported to the other tunnel. Because these two tunnels have the
+same Y coordinate, and are located on the ends of map, we can simply
+modulate the character's position to achieve this effect.
+
+* [2026-09-27 Sun 10:53] Teleporting
+
+The teleporting feature is more complicated than I expected. Simply
+wrap round the X-coordinate does not work. The character sometimes may
+stuck at the boundary of the map, not teleported. I assume the problem
+is caused by floating point number precision.
+
+It turns out that my code computing the current tile the character
+resides on causes this issue. For example, after the character just
+passes the 0 boundary, its location is adjusted to a little bit
+smaller than the map size. Then this floating point number is rounded
+to the exact map size, and is divided to one tile ahead of the last
+valid tile. Thus, the character's location is out of the map and
+becomes invalid. The movement fails, and the character's location is
+not updated, which makes it stuck at the boundary for a while.
+
+Maybe my algorithm to determine the current tile the character resides
+on is wrong. Now I use ~std::lround~ to round the character's
+floating-point world coordinate to its pixel location. If I simply
+truncates the floating point part, instead of rounding, then the
+character no longer gets stuck at the teleport boundary anymore. I
+have not observed any other movement issue after switching to
+truncation. However, I am really not sure about the decision, and the
+difference between the two solutions.
+
+If I want to keep rounding the floating-point coordinates, then I can
+simply return the adjusted position after teleporting, which also
+solves the sticking issue.
+
+It turns out that I do not need to convert the floating-point number
+coordinates to integers. I can use them directly to compute the tile
+the character resides in. What I should do is to convert the integer
+coordinates to floating-point numbers. Converting floating-point
+numbers to integer loses information. However, converting integer to
+floating-point numbers does not, in this case, when there is no
+overflow.
+
+* [2026-09-27 Sun 15:55] Next Step
+
+Currently, the character can correctly navigate inside the
+maze. What's next?
+
+I have two ideas. First, I can generalize the maze code, which
+consists a lot of hard-coded constants, making it only work for the
+Pac-Man game and assets. I could make the class reading those
+constants from the configuration file, so that we can change the map
+layout if we want.
+
+The other idea is to keep implementing other features, such as
+animated character sprites.
+
+I prefer the second one. After all, new features are more exciting and
+produce visible outcome.
+
+* Sprite Animation
+
+A sprite animation is a series of sprite frames. Those frames come
+from a texture. Each frame should specify its position and size on the
+texture.
+
+A character can use different sprite animation when moving towards
+different direction.
+
+** [2026-10-18 Sun 10:57]
+
+Finally come back to this pet project again. Today I want to think
+about how should I load the parameters of a sprite animation from
+configuration files into objects.
+
+What an sprite animation configuration should include? It needs a name
+to be referenced by other objects. It also needs a name to reference
+the texture it depends on. Then it needs a number to specify how many
+seconds a frame last... Or, should we allow each frame specifies its
+own length? Let's keeps things simple first.
+
+Finally, we need a list of frame descriptions: where each frame is
+located and its size.
+
+There is one pixel spacing between each frame of the animation
+sprites. The first frame locates at (456, 0), and its size is (15,
+15). Thus, the second frame should locate at 456 + 15 + 1 = 472.
+
+I am stuck on reading sprite animation configurations from the JSON
+files. It seems that I have to either making the settings part depends
+on the sprite animation configurations, or exposing all the JSON
+reading/writing to the sprite animation. Neither seems a proper
+solution to me. Maybe I have to read the documentation of the JSON
+library I am using more thoroughly to find a better solution.
+
+** [2026-10-24 Sat 12:11]
+
+The frame animation works now. It may need more polish, but I am
+leaving when the need appears. The next step is to make the characters
+use different frame animations when moving towards different
+direction. To do that, I have do define the definition of a character
+in JSON first.
+
+* [2026-11-01 Sun 15:35] Adding Dots and Pills
+
+Now, I basically can define character objects with different movement
+sprite animations on different directions. I can create other
+characters in the game now, but since this is only configuration work,
+I want to do it later. Now, I want to focus on the next feature:
+placing the dots and pills in the maze and their interaction with Pac-Man.
+
+Currently, it seems the most convenient way to add the dots and pills
+into the maze is to add their location in the definition of the
+maze. When building the maze, we can spawn those dots and pills at the
+same time. However, after the player finished each level, those dots
+and pills need to be spawned once again. Although this is not the
+case, but what if we want to change the dots and pills location on
+different levels to add some more diversities? It is better to use a
+separate structure to describe the dots and pills location instead of
+making a part of the maze.
+
+In another perspective, the maze, dots, and pills are all part of a
+level. I think I have to reexamine my current maze implementation and
+make it more configurable.
+
+** Detour: Refactor Maze
+
+Currently, the definition of a maze: the tile map, and which location
+is move able or not is hard-coded in C++ source code as an integer
+vector. There are also other hard-coded constants, I want to remove
+them all.
+
+* [2026-11-24 Tue] Dots & Pills
+
+Now I want to start working on spawning dots and pills in the
+maze. The very first problem I want to deal with is how to specify the
+location of the dots and pills.
+
+We can specify the location of the pills as a floating point number
+position in the game world. However, this seems an overkill since in
+the original game, the dots and pills are always spawned at the
+center of tiles. Thus, it is enough to specify the tiles they resides
+in.
+
+In the definition of the maze, we already have the layout of the game
+world, it is tempting to also specify the location of dots and pills
+in the same configuration. For example, we can use different constants
+to indicate a tile should spawn a dot or a pill. Though this works at
+the first glance, it may causes future trouble. Basically, it blends
+the configuration of objects with the maze.
+
+Isn't maze an object in the game world? In the current implementation,
+the maze is like a special system, which is involved in the character
+movement behavior. In fact, the game instance stores a reference to
+the maze directly.
+
+Currently, only the movement needs to deal with the maze. Thus, I do
+not feel a strong desire to make the maze a general object such as the
+characters and the dots. Let me stick with this implementation and
+focus on getting the dots spawned first.
+
+My current plan is to add a new section in the configuration file,
+which is an array of the tiles that the a dot should be spawned at the
+center. Pills work similarly. The tiles are designated in the
+following format:
+
+1. If it is a pair of integers, then it designates a single dot/pill,
+   which is at the center of the tile specified by those integers as
+   its row and column coordinate.
+2. If it is a pair of pair of integers, then it designates an array of
+   dots/pills, which starts at the tile designated by the first pair,
+   and ends before the tile designated by the second pair. The tiles
+   only extends horizontally.
+
+
+The maze have to handle the conversion from the pair of integers
+to the world location.
+
+With the format of configuration decided, now I need to turn to the
+code part. In general, the pills and dots should be respawned
+every time we start a new level. However, we currently do not have the
+concept of level yet. The game just starts in the default level now.
+
+** [2026-12-07 Mon] Configuration Changes
+
+Now I have another plan for the configuration of those dots. They are
+objects similar to player and the ghost, so I want to treat them
+similarly. However, I still want to configure them in batch, rater
+than one after another, which is tedious. Also, they share the same
+sprite. I guess no one wants to repeat the same sprite configuration
+in every dot object.
+
+How to specify position? Floating-point numbers designating world
+coordinates? This is, of course, the most general method. However,
+this is convenient if the objects are placed in an editor rather than
+conceptually. In this case, I want to use floating-point numbers to
+designate the location in terms of tiles. For example, =x = 0.5= means
+the x coordinate is in the middle of the first tile.
+
+** [2026-12-08 Tue] Object Hierarchy
+
+The problem of treating dots as objects is that I now need a hierarchy
+of objects. Sort of. A player/ghost needs sprite animation, but dots
+and pills does not. Currently, the sprite animations are implemented
+in the ~Object~ class, and if I want a dot being an ~Object~ then this
+obviously is not feasible anymore. So, what's the solution? The
+old-school "everything is derived from ~Object~"? Then ~Object~ has to
+define a list of interfaces, the operations that all ~Object~ can
+do. For example, ~Draw~ and ~Update~. I can try this first. After all,
+it is a battle-tested solution in lots of game engines.
+
+Then the next problem I have to solve how do I initialize different
+kinds of objects? Of course, different kinds of objects need different
+data, thus different initializing process. How do I achieve that? I
+could add a string specifying the type of the object in the
+configuration. Then, using that string, to find the initializing
+process for the data.
+
+What kind of objects do I need now?
+
++ Static objects like dots and pills. They have an sprite, but no
+  animation. They do not move, but once they collide with the player,
+  something would happen.
++ Ghosts. They can move in a certain pattern, and have sprite
+  animations, but they are not controlled by the player. Once they
+  collide with the player, something would happen.
++ Pac-Man, the player character. It has a sprite animation, can move,
+  and also is controlled by the character.
+
+
+Different objects share some similar functions. Dots, pills, and
+ghosts all collide with player character. Ghosts and player character
+both move and have sprite animations.
+
+It seems components can be applied here. What components then?
+
++ Sprite animation component.
++ Move component.
++ Image component.
++ Collision component.
+
+
+Then, is there any differences between objects? Do I need different
+classes for different objects? Are they only different by the
+components they possess?
+
+** [2026-12-09 Wed] How to initialize objects?
+
+Currently, I am not sure how to develop a generalized, easy to extend
+solution to initialize objects. For example, assume my player
+character has a movement component and a sprite animation component,
+then in its configuration file, I want to specify the configuration of
+each component. Something like this:
+
+#+begin_src js-json
+  {
+      "pacman": {
+          "sprite_animation": {
+              "animations" : [
+                  "pacman-left",
+                  "pacman-right",
+                  "pacman-up",
+                  "pacman-down"
+              ],
+              "size": [15, 15]
+          },
+          "movement": {
+              "speed": 32,
+              "position": [14, 23.5]
+          }
+      }
+  }
+#+end_src
+
+The class definition for the player character can be something like
+this:
+
+#+begin_src C++
+  class PlayerObject : public GameObject {
+  public:
+    void Init(Config* config) override;
+    void Update(double delta) override;
+    void Draw(class SDL_Renderer* renderer);
+  private:
+    std::unique_ptr<class MoveComponent*> _move;
+    std::unique_ptr<class SpriteAnimComponent*> _sprite_anim;
+  };
+#+end_src
+
+The ~Init~ function should search its input ~config~ for a
+configuration for a ~MoveComponent~. If it finds one, then use it to
+initialize ~_move~. We have to write some boiler-plate code to
+implement the ~Init~ function:
+
+#+begin_src C++
+  void Init(Config* config) {
+    if (auto* move_config = config->FindConfig<MoveConfig>()) {
+      _move = std::make_unique<MoveComponent>();
+      _move->Init(move_config);
+    }
+    if (auto* sprite_anim_config = config->FindConifg<SpriteAnimConfig>()) {
+      _sprite_anim = std::make_unique<SpriteAnimation>();
+      _sprite_anim->Init(sprite_anim_config);
+    }
+  }
+#+end_src
+
+This means, the ~Config~ class has to deal with the actual
+serialization. The actual solution of serialization (JSON, YAML, etc.)
+can not be transparent to it.
+
+The problem we want to handle is that sometimes the configuration may
+not contain the data we required, and we want a hierarchical
+configuration. However, we do not want to mirror the structure of the
+C++ class in another configuration class in C++, then in the actual
+configuration file. That requires modify too much when we add or
+remove a member.
+
+It seems that writing those boiler-plate code in the initializer or in
+another configuration class is the same.
+
+Finally, I have built an experimental objects, components, and
+configurations framework. The framework has lots of drawbacks. It is
+not general enough. People have to write lots of boiler-plate code
+modify something.
+
+** [2026-12-11 Fri] Finish the Migration
+
+It seems that the movement component and the sprite animation component are
+deeply integrated. The sprite animation component need the current direction to
+select the corresponding sprites.
+
+However, it is still possible that a sprite animation component is not
+associated with a movement component. For example, a static object which does
+not move, but play sprite animation.
+
+* References
+
++ A [[https://masonicgit.github.io/pacman/][web implementation]] of the game.
++ A [[https://pacman.holenet.info/][web page]] contains lots of interesting information about the game itself.
++ An [[https://github.com/edoren/Pacman/][open source implementation]] with assets.
++ A [[https://dunnhq.com/posts/2017/08/03/pacman-dissected/][blog]] about the author's implementation of the game.
+
+* Footnotes
+
+[fn:1] A series of [[https://www.gamedevjourney.co.uk/home/godot/godot-foundational-projects/pacman/pacman-setup][blogs]] about implementing the game.
+
+[fn:2] Almost all assets in the original game can be found [[https://www.spriters-resource.com/arcade/pacman/asset/52631/][here]]. I
+plan to use the assets offered here.
