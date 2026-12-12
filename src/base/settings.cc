@@ -50,43 +50,6 @@ auto Settings::GetSpriteAnimationConfig(std::string_view name) const
   return ret;
 }
 
-static void from_json(json const& json, ObjectConfig& obj) {
-  auto anims = json.at("SpriteAnimations");
-  if (!anims.is_array() || anims.size() != 4) {
-    throw std::runtime_error{
-        "SpriteAnimations is not an array or element number mismatch!"};
-  }
-  for (auto& anim : anims) {
-    std::string name = anim;
-    obj.SpriteAnimations.emplace_back(std::move(name));
-  }
-  obj.Speed = json.at("Speed");
-  obj.Size = json.at("Size");
-}
-
-auto Settings::GetObjectConfig(std::string_view name) const
-    -> std::optional<ObjectConfig> {
-  static std::string const OBJECTS_SECTION = "objects";
-  std::optional<ObjectConfig> ret;
-  auto json_pointer =
-      json::json_pointer(std::format("/{}/{}", OBJECTS_SECTION, name));
-  if (_configs.contains(json_pointer)) {
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
-    auto entry = _configs[json_pointer];
-    try {
-      ObjectConfig config = entry.get<ObjectConfig>();
-      ret.emplace(std::move(config));
-    }
-    catch (std::exception& e) {
-      SDL_Log("Failed to read object entry %s: %s", name.data(), e.what());
-    }
-  }
-  else {
-    SDL_Log("Missing object entry: %s", name.data());
-  }
-  return ret;
-}
-
 auto Settings::GetMazeConfig() const -> std::optional<MazeConfig> {
   std::optional<MazeConfig> ret;
   if (auto maze_conf = _configs.find("maze"); maze_conf != _configs.end()) {
@@ -101,7 +64,7 @@ auto Settings::GetMazeConfig() const -> std::optional<MazeConfig> {
   return ret;
 }
 
-auto Settings::GetConfig(std::string_view name) const
+auto Settings::GetObjectConfig(std::string_view name) const
     -> std::unique_ptr<Config> {
   static std::string const OBJECTS_SECTION = "objects";
   std::unique_ptr<Config> ret;

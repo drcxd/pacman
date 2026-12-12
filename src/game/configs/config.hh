@@ -7,8 +7,7 @@ using nlohmann::json;
 /**
  * Identifier for each kind of config object. Whenever a new config class is
  * added, we need to add a new enum value here. We can't do this with a virtual
- * function because we only care about data, not the operation. TODO: Can we
- * achieve this with template?
+ * function because we only care about data, not the operation.
  */
 enum class ConfigType : unsigned char {
   NONE,
@@ -18,6 +17,12 @@ enum class ConfigType : unsigned char {
   MOVE,
 };
 
+
+/**
+ * Any `ConfigType` enum value need a matching serialization mapping here, so
+ * serialization code knows how to map between string literals and enumeration
+ * values.
+ */
 // NOLINTNEXTLINE
 NLOHMANN_JSON_SERIALIZE_ENUM(ConfigType,
                              {{ConfigType::NONE, "NONE"},

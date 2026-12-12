@@ -10,7 +10,7 @@ using nlohmann::json;
 
 struct MoveComponentConfig : public Config {
   inline static ConfigType StaticType = ConfigType::MOVE;
-  MoveComponentConfig() : Config(ConfigType::MOVE) {}
+  MoveComponentConfig() : Config(StaticType) {}
   float Speed = 0;
   std::pair<float, float> Position;
 };

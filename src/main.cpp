@@ -4,7 +4,6 @@
 
 #include <base/game_instance.hh>
 #include <base/timer.hh>
-#include <game/object.hh>
 #include <game/input_handler.hh>
 
 /* This function runs once at startup. */

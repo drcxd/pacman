@@ -46,16 +46,9 @@ public:
   [[nodiscard]] auto GetSpriteAnimationConfig(std::string_view name) const
       -> std::optional<SpriteAnimationConfig>;
 
-  [[nodiscard]] auto GetObjectConfig(std::string_view name) const
-      -> std::optional<ObjectConfig>;
-
   [[nodiscard]] auto GetMazeConfig() const -> std::optional<MazeConfig>;
 
-  /**
-   * TODO: Actually GetObjectConfig, but before we really implement it, we use
-   * this temporary name.
-   */
-  [[nodiscard]] auto GetConfig(std::string_view name) const -> std::unique_ptr<Config>;
+  [[nodiscard]] auto GetObjectConfig(std::string_view name) const -> std::unique_ptr<Config>;
 
 private:
   Settings() = default;

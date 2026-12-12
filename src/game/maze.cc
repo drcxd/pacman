@@ -5,7 +5,6 @@
 #include "SDL3/SDL_render.h"
 #include "base/game_instance.hh"
 #include "base/math.hh"
-#include "game/object.hh"
 #include "base/settings.hh"
 #include "base/texture_manager.hh"
 
@@ -161,14 +160,6 @@ auto Maze::CanMove(Position& src, Direction const& dir, float delta) const
     }
   }
   return succeed;
-}
-
-void Maze::SetToStart(Object* obj) {
-  // TODO: Remove this hard-coded starting location.
-  obj->SetPosition({
-      .X = static_cast<float>(14 * _config.TileSizeDst),
-      .Y = (_config.TileSizeDst / 2.0F) + (23 * _config.TileSizeDst),
-  });
 }
 
 auto Maze::TilePosToWorldPos(std::pair<float, float> tile_pos) const

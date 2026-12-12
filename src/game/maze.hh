@@ -20,11 +20,6 @@ public:
   [[nodiscard]] auto CanMove(Position& src, Direction const& dir,
                              float delta) const -> bool;
 
-  /**
-   * Set `obj` to the player start location.
-   */
-  void SetToStart(class Object* obj);
-
   [[nodiscard]] auto TilePosToWorldPos(std::pair<float, float> tile_pos) const
       -> Position;
 

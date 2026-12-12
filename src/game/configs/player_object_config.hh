@@ -7,7 +7,7 @@
 struct PlayerObjectConfig : public Config {
 public:
   inline static ConfigType StaticType = ConfigType::PLAYER_OBJECT;
-  PlayerObjectConfig() : Config(ConfigType::PLAYER_OBJECT) {}
+  PlayerObjectConfig() : Config(StaticType) {}
   SpriteAnimationComponentConfig SpriteAnimation;
   MoveComponentConfig Move;
 };

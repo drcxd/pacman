@@ -12,7 +12,7 @@ using nlohmann::json;
 
 struct SpriteAnimationComponentConfig : public Config {
   inline static ConfigType StaticType = ConfigType::SPRITE_ANIM;
-  SpriteAnimationComponentConfig() : Config(ConfigType::SPRITE_ANIM) {}
+  SpriteAnimationComponentConfig() : Config(StaticType) {}
   std::vector<std::string> Animations;
   std::pair<int, int> Size;
 };

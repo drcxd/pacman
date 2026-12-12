@@ -56,7 +56,7 @@ auto GameInstance::GetPlayerObject() -> PlayerObject* { return _player; }
 
 auto GameInstance::InitPlayer(std::string_view config_name) -> bool {
   _player = new PlayerObject();
-  auto config = Settings::Get().GetConfig(config_name);
+  auto config = Settings::Get().GetObjectConfig(config_name);
   return _player->Init(config.get());
 }
 
