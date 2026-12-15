@@ -21,6 +21,13 @@ package("sdl3_image-local")
         table.insert(configs, "-DSDL3_DIR=" .. path.join(sdl3:installdir(), "lib", "cmake", "SDL3"))
         table.insert(configs, "-DCMAKE_BUILD_TYPE=" .. (package:debug() and "Debug" or "Release"))
         table.insert(configs, "-DBUILD_SHARED_LIBS=" .. (package:config("shared") and "ON" or "OFF"))
+        -- SDL_image defaults CMAKE_FIND_PACKAGE_PREFER_CONFIG to ON, so
+        -- find_package(webp) prefers config mode. On WSL2, Windows paths in
+        -- PATH cause it to pick up the msys64 webpConfig.cmake (which describes
+        -- .dll libraries) instead of the native Linux library. Prefer module
+        -- mode so SDL_image's own cmake/Findwebp.cmake is used, which locates
+        -- the system libwebp.so directly.
+        table.insert(configs, "-DCMAKE_FIND_PACKAGE_PREFER_CONFIG=OFF")
         import("package.tools.cmake").install(package, configs) -- Build and Install with CMake
     end)
 package_end()
