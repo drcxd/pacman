@@ -1,0 +1,5 @@
+* Naming Conventions
+
+1. Class name and public member names are named in camel cases. For example: ~GameObject~, ~Draw~, ~Position~.
+2. Local variables, function arguments, and private member functions, are named in all lower cases and words are separated with underlines. For example: ~x~, ~name~, and ~intended_dir~.
+3. Private member variables are preceded with an underscore. For example: ~_position~ and ~_dir~.
