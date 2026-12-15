@@ -651,6 +651,103 @@ However, it is still possible that a sprite animation component is not
 associated with a movement component. For example, a static object which does
 not move, but play sprite animation.
 
+** [2026-12-12 Sat] Summary of the Current Architecture
+
+We have to define the object/component class in C++ code. An object has to
+derive from the ~GameObject~ class, while a component has to derive from the
+~Component~ class. If it has children components, it is responsible to manage
+those components by itself. There is no garbage collection system. Currently, I
+use ~std::unique_ptr~ to automatically manage the lifetime of those components.
+
+~GameObject~ and ~Component~ define a ~Init~ interface, which is expected to be
+overrode by derived classes to implement their own initialization
+process. The ~Init~ function takes a ~Config~ argument, which is the base class
+of all configuration classes. The ~Init~ function should try to cast the
+~Config~ object to the class of the configuration object it requires. (More on
+this later.) Then, it should use the information in the configuration object to
+create and initialize any members and children components. Note that  a
+configuration object can also contains children configuration objects, which
+makes it possible to initialize components recursively.
+
+To make serialization possible, each object should define its own configuration
+class, which should derive from the ~Config~ class. The ~Config~ class has a
+public member variable ~Type~ designating the actual type of the object. Each
+derived class should set this member to the correct value in its
+constructor. Each class also needs to define a public and static member
+specifying the type of the class. This requires an enumeration class
+~ConfigType~. Every new configuration class should define its own enumeration
+value.
+
+*** Serialization Detail
+
+I do not want to make the underlying library of serialization visible to the
+game code, however, with the current architecture, it seems impossible. We have
+to make the configuration objects being easily convertible to/from the current
+serialization format, namely JSON. To achieve this, we have to use the macros
+provided by the JSON library to specify the members we want to serialize. The
+macro, naturally, should be written beside the definition of the configuration
+class.
+
+What's more, since we are using a ~Type~ enumeration value to distinguish the
+actual type of a configuration object, we also need to serialize the enumeration
+value, which requires another macro from the library.
+
+Finally, when reading the JSON file and creating configuration objects, we need
+a mapping from the enumeration value to the corresponding class.
+
+Fortunately, all the serialization details are only visible to the
+configurations classes. The game objects and components do not see those
+details. They only work with configuration objects. Thus, the configuration
+objects become a layer of abstract between the game objects and the actual
+serialization implementation.
+
+*** Configuration Side
+
+Currently, the configuration file for objects and components actually stores
+data of their matching configuration objects. Each JSON object has to specify
+the type of the configuration object, then the value of the serialized
+members. A member can be another configuration object. One thing bothers me a
+lot is that the name of each filed must match the member name of the
+corresponding configuration class. This requires the editor of this
+configuration file also be able to read the source code. Of course, this would
+not work in a large team where there are dedicated designers and
+programmers. Also, renaming a member in the code requires correcting the field
+name in the serialization file. (In Unreal, it allows to configure a naming
+redirection, which allows mapping a new member name to an old serialized field
+name.)
+
+*** The Hot Spot
+
+When we add a new object/component, in addition to define it own class, we also
+need to define its matching configuration class, the class' enumeration value,
+and the code that maps an enumeration value back to its corresponding
+configuration class. Also, we have to explicitly use the configuration object in
+the ~Init~ member function.
+
+Now, the enumeration is a centralized point. Every new configuration class needs
+to define its own enumeration value. Thus, the mapping from an enumeration value
+to configuration class is also a centralized point. These two piece of code
+would be modified whenever a new configuration class is introduced. Is there any
+way we can fix this?
+
+*** Comparing with Unreal Engine
+
+In Unreal Engine, we use macros ~UPROPERTY~ to label the members we want to
+serialize. Then the Unreal Header Tool scans those labels and generate code that
+serialize those members. In our case, there is also lots of boiler-plate code we
+can generate:
+
++ For each configuration class:
+  + Its constructor that sets the ~Type~ member to its static type.
+  + The JSON library macro that specifies which filed to serialize.
+
+
+I prefer to remove the centralized enumeration, but I have no idea how to do it
+right now.
+
+Also, we have to directly visit the configuration object to use its data to
+initialize each member. This is not required in Unreal Engine.
+
 * References
 
 + A [[https://masonicgit.github.io/pacman/][web implementation]] of the game.
